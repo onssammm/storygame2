@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>역화 개렘: 박물관의 비밀</title>
+    <style>
+        :root {
+            --bg-color: #f4ece1;
+            --card-bg: #fffcf5;
+            --primary-text: #4a3728;
+            --accent-brown: #8b5a2b;
+            --correct-green: #2d5a27;
+            --wrong-red: #a32a2a;
+            --gold: #d4af37;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--primary-text);
+            font-family: 'Gungsuh', '궁서체', serif;
+            display: flex; justify-content: center; align-items: center;
+            min-height: 100vh; margin: 0;
+            background-image: url('https://www.transparenttextures.com/patterns/aged-paper.png');
+        }
+
+        #game-outer-container {
+            width: 95%; max-width: 600px; height: 85vh;
+            background: var(--card-bg);
+            border: 4px double var(--accent-brown);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            border-radius: 15px; overflow: hidden; position: relative;
+        }
+
+        /* 레벨업 이펙트 */
+        #levelup-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255, 255, 255, 0.9);
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            z-index: 100; opacity: 0; pointer-events: none; transition: 0.5s;
+        }
+        #levelup-overlay.show { opacity: 1; pointer-events: auto; }
+        .levelup-text { font-size: 3em; color: var(--gold); font-weight: bold; animation: bounce 1s infinite; }
+        @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-20px); } }
+
+        button {
+            padding: 12px; font-size: 1.1em; cursor: pointer;
+            border: 2px solid var(--accent-brown); background: #fff;
+            color: var(--primary-text); font-family: inherit;
+            border-radius: 8px; transition: 0.2s;
+        }
+        button:hover:not(:disabled) { background: #eee5d8; }
+
+        .hidden { display: none !important; }
+
+        #start-screen { position: relative; text-align: center; height: 100%; }
+        #main-visual { width: 100%; height: 100%; object-fit: cover; }
+        .start-btn-container { position: absolute; bottom: 15%; width: 100%; }
+        .btn-large { background: var(--accent-brown) !important; color: white !important; padding: 15px 40px !important; font-size: 1.5em !important; box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
+
+        #char-select-screen { padding: 20px; text-align: center; }
+        .char-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin: 20px 0; }
+        .char-card { border: 2px solid #ddd; padding: 10px; border-radius: 10px; cursor: pointer; transition: 0.3s; }
+        .char-card img { width: 100%; aspect-ratio: 1/1; object-fit: cover; border-radius: 5px; margin-bottom: 5px; background: #eee; }
+        .char-card.selected { border-color: var(--gold); background: #fff4d1; }
+
+        #game-play-screen { padding: 20px; }
+        .status-bar { display: flex; justify-content: space-between; font-weight: bold; border-bottom: 2px solid var(--accent-brown); padding-bottom: 5px; }
+        .exp-bar-container { width: 100%; height: 12px; background: #ddd; border-radius: 6px; margin-top: 5px; border: 1px solid #999; overflow: hidden; }
+        #exp-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #ffcc00, #d4af37); transition: 0.5s; }
+
+        .dialog-box { display: flex; align-items: center; background: #eee5d8; padding: 12px; border-radius: 10px; margin: 15px 0; border-left: 5px solid var(--accent-brown); }
+        .dialog-box img { width: 70px; height: 70px; border-radius: 10px; margin-right: 15px; border: 2px solid var(--accent-brown); background: white; object-fit: cover; }
+        #dialog-text { font-size: 0.95em; line-height: 1.4; flex: 1; }
+
+        #question-box { font-size: 1.2em; margin: 15px 0; font-weight: bold; word-break: keep-all; }
+        .options-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+
+        #result-screen { padding: 30px; text-align: center; }
+    </style>
+</head>
+<body>
+
+<audio id="bgm" loop preload="auto"><source src="main_bgm.mp3" type="audio/mpeg"></audio>
+<audio id="sfx-levelup" preload="auto"><source src="levelup.mp3" type="audio/mpeg"></audio>
+
+<div id="game-outer-container">
+    <div id="levelup-overlay">
+        <div class="levelup-text">LEVEL UP!</div>
+        <p>지혜의 레벨이 올랐습니다!</p>
+        <button onclick="closeLevelUp()">계속하기</button>
+    </div>
+
+    <div id="start-screen">
+        <img src="main_image.jpg" id="main-visual" onerror="this.src='https://via.placeholder.com/600x800?text=History+Game'" alt="메인">
+        <div class="start-btn-container">
+            <button class="btn-large" onclick="initGame()">탐험 시작!</button>
+        </div>
+    </div>
+
+    <div id="char-select-screen" class="hidden">
+        <h2>함께할 인물을 선택하세요</h2>
+        <div class="char-grid">
+            <div class="char-card" onclick="selectChar('jyy', this)">
+                <img src="char_profile_jyy.png" onerror="imgError(this)" alt="정약용"><div>정약용</div>
+            </div>
+            <div class="char-card" onclick="selectChar('ygs', this)">
+                <img src="char_profile_ygs.png" onerror="imgError(this)" alt="유관순"><div>유관순</div>
+            </div>
+            <div class="char-card" onclick="selectChar('kjh', this)">
+                <img src="char_profile_kjh.png" onerror="imgError(this)" alt="김정호"><div>김정호</div>
+            </div>
+        </div>
+        <button id="start-game-btn" class="btn-large hidden" onclick="startGame()">탐험단 결성!</button>
+    </div>
+
+    <div id="game-play-screen" class="hidden">
+        <div class="status-bar">
+            <div>문제: <span id="current-idx">1</span>/10</div>
+            <div style="text-align:right">LV.<span id="lv-text">1</span> | <span id="exp-text">0</span> EXP
+                <div class="exp-bar-container"><div id="exp-fill"></div></div>
+            </div>
+        </div>
+
+        <div class="dialog-box">
+            <img id="char-dialog-img" src="" alt="캐릭터">
+            <div id="dialog-text">준비되었나요?</div>
+        </div>
+
+        <div id="question-box"></div>
+        <div class="options-grid" id="options"></div>
+        <button id="next-btn" class="hidden" style="margin-top:15px; width:100%" onclick="nextStep()">다음으로 ▶</button>
+    </div>
+
+    <div id="result-screen" class="hidden">
+        <h1>🏛️ 탐험 완료!</h1>
+        <div style="font-size: 2em; color: var(--gold); margin: 20px 0;">최종 레벨: <span id="final-lv">1</span></div>
+        <p>획득 점수: <span id="final-score">0</span>점</p>
+        <button onclick="location.reload()">다시 도전하기</button>
+    </div>
+</div>
+
+<script>
+    const chars = {
+        jyy: { profile: "char_profile_jyy.png", dialog: "char_dialog_jyy.png", intro: "지혜를 모아 박물관의 비밀을 풀어보세!", win: "정말 명석하구려! 백성에게 도움이 될 지혜요.", lose: "아쉽구려. 다시 한번 곰곰이 생각해보게나." },
+        ygs: { profile: "char_profile_ygs.png", dialog: "char_dialog_ygs.png", intro: "용기를 내세요! 우리 역사를 지키는 길입니다.", win: "대단해요! 우리 역사를 잊지 않는 당신이 자랑스러워요.", lose: "괜찮아요. 꺾이지 않는 마음이 가장 중요하답니다." },
+        kjh: { profile: "char_profile_kjh.png", dialog: "char_dialog_kjh.png", intro: "정확하게 정답을 찾아보자고!", win: "정확한 길을 찾았군! 자네, 소질이 있어.", lose: "잠시 길을 헤맸나 보군. 다시 지도를 살펴봄세." }
+    };
+
+    const questionBank = [
+        { q: "정조가 개혁을 위해 설치한 국왕 직속 도서관은?", a: ["규장각", "성균관", "집현전", "서원"], c: 0 },
+        { q: "정약용이 화성을 쌓을 때 사용한 기계는?", a: ["거중기", "앙부일구", "측우기", "혼천의"], c: 0 },
+        { q: "김정호가 만든 정밀한 우리나라 지도는?", a: ["대동여지도", "팔도지도", "천하도", "지구본"], c: 0 },
+        { q: "흥선 대원군이 세운 서양 배격 비석은?", a: ["척화비", "황초령비", "단양비", "북한산비"], c: 0 },
+        { q: "1919년 전국적으로 일어난 최대 규모의 독립 만세 운동은?", a: ["3·1 운동", "6·10 만세", "광주 학생 운동", "동학"], c: 0 },
+        { q: "하얼빈역에서 이토 히로부미를 저격한 독립운동가는?", a: ["안중근", "김구", "윤봉길", "이봉창"], c: 0 },
+        { q: "조선 최초의 근대적 불평등 조약은?", a: ["강화도 조약", "을사늑약", "제물포 조약", "한성 조약"], c: 0 },
+        { q: "영조가 붕당의 다툼을 없애기 위해 실시한 정책은?", a: ["탕평책", "대동법", "균역법", "신문고"], c: 0 },
+        { q: "대한 제국이 수립된 후 고종이 오른 자리는?", a: ["황제", "왕", "영정", "대통령"], c: 0 },
+        { q: "1945년 우리나라가 일제 지배에서 벗어난 날은?", a: ["8월 15일", "3월 1일", "7월 17일", "10월 3일"], c: 0 }
+    ];
+
+    let selectedCharId = null;
+    let currentQuestions = [];
+    let currentIdx = 0;
+    let totalExp = 0;
+    let currentLevel = 1;
+
+    // 이미지 에러 디버깅
+    function imgError(img) {
+        console.warn("이미지를 찾을 수 없음:", img.src);
+        img.src = "https://via.placeholder.com/150?text=No+File";
+    }
+
+    // 음악 재생 및 다음 화면 이동
+    function initGame() {
+        const bgm = document.getElementById('bgm');
+        
+        // 브라우저 보안 정책에 따라 클릭 이벤트 내에서 재생 시도
+        bgm.play().then(() => {
+            console.log("BGM 재생 성공");
+        }).catch(error => {
+            console.error("BGM 재생 실패:", error);
+            alert("음악 파일(main_bgm.mp3)이 없거나 경로가 틀렸습니다. 소리 없이 시작합니다.");
+        });
+
+        document.getElementById('start-screen').classList.add('hidden');
+        document.getElementById('char-select-screen').classList.remove('hidden');
+    }
+
+    function selectChar(id, el) {
+        selectedCharId = id;
+        document.querySelectorAll('.char-card').forEach(c => c.classList.remove('selected'));
+        el.classList.add('selected');
+        document.getElementById('start-game-btn').classList.remove('hidden');
+    }
+
+    function startGame() {
+        const charData = chars[selectedCharId];
+        document.getElementById('char-select-screen').classList.add('hidden');
+        document.getElementById('game-play-screen').classList.remove('hidden');
+        document.getElementById('char-dialog-img').src = charData.dialog;
+        document.getElementById('dialog-text').innerText = charData.intro;
+
+        let shuffled = [...questionBank].sort(() => 0.5 - Math.random());
+        currentQuestions = shuffled.slice(0, 10).map((item, idx) => {
+            if (idx < 3) { // 3문제 객관식(2지)
+                let correct = item.a[item.c];
+                let wrong = item.a.find(o => o !== correct);
+                let newA = [correct, wrong].sort(() => 0.5 - Math.random());
+                return { q: item.q, a: newA, c: newA.indexOf(correct) };
+            }
+            return item;
+        });
+        loadQuestion();
+    }
+
+    function loadQuestion() {
+        const qData = currentQuestions[currentIdx];
+        document.getElementById('current-idx').innerText = currentIdx + 1;
+        document.getElementById('question-box').innerText = qData.q;
+        document.getElementById('next-btn').classList.add('hidden');
+        
+        const optDiv = document.getElementById('options');
+        optDiv.innerHTML = "";
+        qData.a.forEach((opt, i) => {
+            const b = document.createElement('button');
+            b.innerText = opt;
+            b.onclick = () => checkAnswer(i);
+            optDiv.appendChild(b);
+        });
+    }
+
+    function checkAnswer(idx) {
+        const qData = currentQuestions[currentIdx];
+        const btns = document.querySelectorAll('#options button');
+        btns.forEach(b => b.disabled = true);
+
+        if (idx === qData.c) {
+            totalExp += 200;
+            document.getElementById('dialog-text').innerText = chars[selectedCharId].win;
+            btns[idx].style.backgroundColor = "#d4edda";
+            if (totalExp >= currentLevel * 400) {
+                currentLevel++;
+                triggerLevelUp();
+            }
+        } else {
+            document.getElementById('dialog-text').innerText = chars[selectedCharId].lose;
+            btns[idx].style.backgroundColor = "#f8d7da";
+            btns[qData.c].style.border = "3px solid var(--correct-green)";
+        }
+        updateStatus();
+        document.getElementById('next-btn').classList.remove('hidden');
+    }
+
+    function triggerLevelUp() {
+        const sfx = document.getElementById('sfx-levelup');
+        sfx.play().catch(e => console.log("SFX play failed"));
+        document.getElementById('levelup-overlay').classList.add('show');
+    }
+
+    function closeLevelUp() {
+        document.getElementById('levelup-overlay').classList.remove('show');
+    }
+
+    function updateStatus() {
+        document.getElementById('exp-text').innerText = totalExp;
+        document.getElementById('lv-text').innerText = currentLevel;
+        let progress = (totalExp % 400) / 400 * 100;
+        document.getElementById('exp-fill').style.width = (totalExp >= 2000) ? "100%" : progress + "%";
+    }
+
+    function nextStep() {
+        currentIdx++;
+        if (currentIdx < 10) loadQuestion();
+        else showResult();
+    }
+
+    function showResult() {
+        document.getElementById('game-play-screen').classList.add('hidden');
+        document.getElementById('result-screen').classList.remove('hidden');
+        document.getElementById('final-score').innerText = (totalExp / 20);
+        document.getElementById('final-lv').innerText = currentLevel;
+    }
+</script>
+
+</body>
+</html>
